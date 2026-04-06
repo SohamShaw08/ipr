@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Hunter</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/libphonenumber-js/1.10.25/libphonenumber-js.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --surface: #161616;
+      --surface2: #1e1e1e;
+      --border: #262626;
+      --border2: #333;
+      --amber: #f0a500;
+      --amber-dim: rgba(240,165,0,0.15);
+      --green: #22c55e;
+      --green-dim: rgba(34,197,94,0.12);
+      --red: #ef4444;
+      --blue: #7dd3fc;
+      --purple: #a78bfa;
+      --text: #e2e2e2;
+      --text-dim: #888;
+      --text-dimmer: #484848;
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans', sans-serif;
+      --radius: 4px;
+    }
+
+    html { font-size: 14px; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      padding: 32px 24px;
+    }
+
+    /* ── Layout ───────────────────────────────────── */
+    .app { max-width: 960px; margin: 0 auto; }
+
+    /* ── Header ───────────────────────────────────── */
+    .header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+    }
+    .logo {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--amber);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 5px;
+    }
+    .app-title { font-size: 22px; font-weight: 600; letter-spacing: -0.03em; }
+    .app-subtitle { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+    .badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 4px 10px;
+      border-radius: 2px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .badge-idle   { background: var(--surface2); color: var(--text-dimmer); border: 1px solid var(--border2); }
+    .badge-auth   { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber); }
+    .badge-active { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+
+    /* ── Setup collapsible ────────────────────────── */
+    .setup-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--amber);
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    .setup-toggle {
+      width: 100%;
+      background: none;
+      border: none;
+      color: var(--text);
+      padding: 14px 18px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .setup-toggle:hover { background: var(--surface2); }
+    .setup-arrow { font-family: var(--mono); font-size: 11px; color: var(--amber); transition: transform 0.2s; }
+    .setup-arrow.open { transform: rotate(90deg); }
+    .setup-body { padding: 0 18px 18px; display: none; }
+    .setup-body.open { display: block; }
+    .setup-steps { list-style: none; counter-reset: step; }
+    .setup-steps li {
+      counter-increment: step;
+      padding: 8px 0 8px 28px;
+      position: relative;
+      font-size: 12px;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border);
+      line-height: 1.7;
+    }
+    .setup-steps li:last-child { border-bottom: none; }
+    .setup-steps li::before {
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 9px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--amber);
+      background: var(--amber-dim);
+      width: 18px;
+      height: 18px;
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .setup-steps li strong { color: var(--text); font-weight: 500; }
+    .setup-steps li code {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      padding: 1px 5px;
+      border-radius: 2px;
+      color: var(--blue);
+      word-break: break-all;
+    }
+
+    /* ── Auth panel ───────────────────────────────── */
+    .auth-panel {
+      display: flex;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    .auth-panel input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: 3px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 9px 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .auth-panel input:focus { border-color: var(--amber); }
+    .auth-panel input::placeholder { color: var(--text-dimmer); }
+    .connect-btn {
+      padding: 9px 18px;
+      background: var(--amber);
+      color: #000;
+      border: none;
+      border-radius: 3px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+    .connect-btn:hover { opacity: 0.88; }
+    .connect-btn.connected {
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid var(--green);
+    }
+    .connect-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Input panel ──────────────────────────────── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .panel-label {
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--text-dimmer);
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: 10px;
+    }
+    .options-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .opt-label {
+      font-size: 12px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .opt-label input[type=number] {
+      width: 52px;
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: 3px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 4px 6px;
+      outline: none;
+    }
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: 3px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 12px 14px;
+      resize: vertical;
+      min-height: 120px;
+      outline: none;
+      line-height: 1.8;
+      transition: border-color 0.15s;
+    }
+    textarea:focus { border-color: var(--amber); }
+    textarea::placeholder { color: var(--text-dimmer); }
+    .hint { font-size: 11px; color: var(--text-dimmer); margin-top: 7px; font-family: var(--mono); }
+
+    /* ── Run button ───────────────────────────────── */
+    .run-btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--amber);
+      color: #000;
+      border: none;
+      border-radius: 3px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      margin-bottom: 14px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .run-btn:hover { opacity: 0.9; }
+    .run-btn:active { transform: scale(0.995); }
+    .run-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* ── Progress ─────────────────────────────────── */
+    .progress-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 14px;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .progress-label { font-family: var(--mono); font-size: 9px; color: var(--text-dimmer); text-transform: uppercase; letter-spacing: 0.15em; }
+    .progress-frac  { font-family: var(--mono); font-size: 12px; color: var(--amber); }
+    .bar-track { height: 2px; background: var(--border); border-radius: 1px; overflow: hidden; }
+    .bar-fill  { height: 100%; background: var(--amber); border-radius: 1px; transition: width 0.35s ease; }
+
+    .log { margin-top: 14px; display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow-y: auto; }
+    .log-row { display: flex; align-items: flex-start; gap: 8px; font-family: var(--mono); font-size: 11px; line-height: 1.6; }
+    .log-icon { flex-shrink: 0; width: 14px; text-align: center; }
+    .spin { animation: spin 0.8s linear infinite; display: inline-block; }
+    .log-text { color: var(--text-dim); }
+    .co { color: var(--text); font-weight: 500; }
+    .ok { color: var(--green); }
+    .er { color: var(--red); }
+    .am { color: var(--amber); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Results ──────────────────────────────────── */
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .results-label { font-family: var(--mono); font-size: 9px; color: var(--text-dimmer); text-transform: uppercase; letter-spacing: 0.15em; }
+    .results-right { display: flex; align-items: center; gap: 12px; }
+    .results-count { font-family: var(--mono); font-size: 12px; color: var(--green); }
+    .dl-btn {
+      padding: 8px 14px;
+      background: transparent;
+      border: 1px solid var(--green);
+      color: var(--green);
+      border-radius: 3px;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .dl-btn:hover { background: var(--green-dim); }
+
+    /* search/filter */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .filter-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 7px 10px;
+      outline: none;
+    }
+    .filter-input:focus { border-color: var(--amber); }
+    .filter-input::placeholder { color: var(--text-dimmer); }
+
+    /* Table */
+    .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; max-height: 480px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    thead { background: var(--surface2); position: sticky; top: 0; z-index: 1; }
+    th {
+      font-family: var(--mono);
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-dimmer);
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      vertical-align: middle;
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--surface); }
+    .td-co  { font-family: var(--mono); font-size: 11px; color: var(--amber); }
+    .td-em  { color: var(--blue); font-family: var(--mono); font-size: 11px; }
+    .td-src { font-family: var(--mono); font-size: 10px; color: var(--text-dimmer); max-width: 160px; }
+    .td-dim { color: var(--text-dimmer); }
+    td a { color: var(--purple); text-decoration: none; }
+    td a:hover { text-decoration: underline; }
+
+    /* util */
+    .hidden { display: none !important; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  </style>
+</head>
+
+<body>
+<div class="app">
+
+  <!-- ── Header ───────────────────────────────────────── -->
+  <div class="header">
+    <div>
+      <div class="logo">▸ Drive Contact Hunter</div>
+      <div class="app-title">Contact Extractor</div>
+      <div class="app-subtitle">Google Drive → regex extraction → Excel · No LLM · Free</div>
+    </div>
+    <div class="badge badge-idle" id="statusBadge">Not connected</div>
+  </div>
+
+  <!-- ── Setup guide ──────────────────────────────────── -->
+  <div class="setup-banner">
+    <button class="setup-toggle" onclick="toggleSetup()">
+      <span>⚙ One-time Google Cloud setup (click to expand)</span>
+      <span class="setup-arrow" id="setupArrow">▶</span>
+    </button>
+    <div class="setup-body" id="setupBody">
+      <ol class="setup-steps">
+        <li>Go to <strong>console.cloud.google.com</strong> → create a new project (any name)</li>
+        <li>In the left menu: <strong>APIs &amp; Services → Library</strong> → search <strong>"Google Drive API"</strong> → Enable it</li>
+        <li>Go to <strong>APIs &amp; Services → OAuth consent screen</strong> → choose <strong>External</strong> → fill in app name → Save</li>
+        <li>Go to <strong>Credentials → Create Credentials → OAuth 2.0 Client ID</strong> → choose <strong>Web application</strong></li>
+        <li>Under <strong>Authorised JavaScript origins</strong> add: <code>http://localhost:8080</code></li>
+        <li>Click <strong>Create</strong> → copy the <strong>Client ID</strong> (looks like <code>xxxx.apps.googleusercontent.com</code>)</li>
+        <li>Paste it in the field below and click <strong>Connect Drive</strong></li>
+        <li>To run this file locally: <code>cd</code> to this folder → run <code>python3 -m http.server 8080</code> → open <code>http://localhost:8080</code></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- ── Auth ─────────────────────────────────────────── -->
+  <div class="auth-panel">
+    <button class="connect-btn" id="connectBtn" onclick="connectDrive()">Connect Drive</button>
+  </div>
+
+  <!-- ── Input ─────────────────────────────────────────── -->
+  <div class="panel">
+    <div class="panel-label">Company List</div>
+    <textarea id="companyInput" placeholder="IMC&#10;Goldman Sachs&#10;Jane Street&#10;Citadel&#10;...one per line"></textarea>
+    <div class="options-row">
+      <label class="opt-label">
+        Max files per company:
+        <input type="number" id="maxFiles" value="10" min="1" max="50" />
+      </label>
+      <span class="hint">↳ Searches Drive by filename &amp; full-text, parses all sheets</span>
+    </div>
+  </div>
+
+  <button class="run-btn" id="runBtn" onclick="startExtraction()" disabled>
+    ⚡ Run Extraction
+  </button>
+
+  <!-- ── Progress ─────────────────────────────────────── -->
+  <div class="progress-panel hidden" id="progressPanel">
+    <div class="progress-meta">
+      <span class="progress-label">Progress</span>
+      <span class="progress-frac" id="progressFrac">0 / 0</span>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
+    <div class="log" id="logEl"></div>
+  </div>
+
+  <!-- ── Results ───────────────────────────────────────── -->
+  <div id="resultsSection" class="hidden">
+    <div class="results-header">
+      <span class="results-label">Extracted Contacts</span>
+      <div class="results-right">
+        <span class="results-count" id="resultsCount"></span>
+        <button class="dl-btn" onclick="downloadExcel()">↓ Download Excel</button>
+      </div>
+    </div>
+    <div class="filter-bar">
+      <input class="filter-input" id="filterInput" placeholder="Filter by name, email, company…" oninput="filterTable()" />
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Job Title</th>
+            <th>LinkedIn</th>
+            <th>Source File</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+// ─────────────────────────────────────────────────────────
+//  CONFIG (Update this with your Client ID)
+// ─────────────────────────────────────────────────────────
+const CLIENT_ID = ''; // Replace with your Client ID from .env
+console.log("CLIENT_ID:", CLIENT_ID);
+// ─────────────────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────────────────
+let accessToken  = null;
+let tokenClient  = null;
+let allContacts  = [];     // final deduped contacts
+let isRunning    = false;
+
+// ─────────────────────────────────────────────────────────
+//  UI HELPERS
+// ─────────────────────────────────────────────────────────
+function setBadge(text, cls) {
+  const b = document.getElementById('statusBadge');
+  b.textContent  = text;
+  b.className    = 'badge ' + cls;
+}
+
+function setProgress(done, total) {
+  const pct = total > 0 ? (done / total * 100) : 0;
+  document.getElementById('barFill').style.width   = pct + '%';
+  document.getElementById('progressFrac').textContent = `${done} / ${total}`;
+}
+
+function addLog(icon, spin, html) {
+  const el = document.getElementById('logEl');
+  const row = document.createElement('div');
+  row.className = 'log-row';
+  row.innerHTML = `<span class="log-icon${spin ? ' spin' : ''}">${icon}</span><span class="log-text">${html}</span>`;
+  el.appendChild(row);
+  el.scrollTop = el.scrollHeight;
+  return row;
+}
+
+function toggleSetup() {
+  const body  = document.getElementById('setupBody');
+  const arrow = document.getElementById('setupArrow');
+  body.classList.toggle('open');
+  arrow.classList.toggle('open');
+}
+
+function debugLog(msg) {
+  console.log(msg); // console
+  addLog('ℹ', false, `<span class="td-dim">${msg}</span>`); // UI
+}
+
+// ─────────────────────────────────────────────────────────
+//  GOOGLE AUTH
+// ─────────────────────────────────────────────────────────
+function connectDrive() {
+  if (!CLIENT_ID) { 
+    alert('Please set your CLIENT_ID in the script tag of index.html first.'); 
+    return; 
+  }
+
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id : CLIENT_ID,
+    scope     : 'https://www.googleapis.com/auth/drive.readonly',
+    callback  : (res) => {
+      console.log("AUTH RESPONSE:", res);   
+      if (res.error) { alert('Auth error: ' + res.error); return; }
+      accessToken = res.access_token;
+      // Token typically valid 1 hour; auto-refresh on next click
+      document.getElementById('connectBtn').textContent = '✓ Connected';
+      document.getElementById('connectBtn').classList.add('connected');
+      document.getElementById('runBtn').disabled = false;
+      setBadge('Drive connected', 'badge-active');
+    }
+  });
+
+  tokenClient.requestAccessToken();
+  setBadge('Authorising…', 'badge-auth');
+}
+
+// ─────────────────────────────────────────────────────────
+//  DRIVE API HELPERS
+// ─────────────────────────────────────────────────────────
+async function driveGet(url) {
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` }
+  });
+  if (res.status === 401) {
+    // Token expired — re-request silently
+    await new Promise((resolve) => {
+      tokenClient.callback = (r) => { if (!r.error) { accessToken = r.access_token; resolve(); } };
+      tokenClient.requestAccessToken({ prompt: '' });
+    });
+    return fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  }
+  return res;
+}
+
+async function searchFiles(keyword, maxFiles) {
+  const safe = keyword.replace(/'/g, "\\'");
+  const q = [
+    `(name contains '${safe}' or fullText contains '${safe}')`,
+    `and not name contains 'preferences'`,
+    `and not name contains 'student'`,
+    `and not name contains 'slotting'`,
+    `and not name contains 'offer'`,
+    `and not name contains 'interview'`,
+    `and not name contains 'shortlist'`,
+    `and not name contains 'schedule'`,
+    `and not name contains 'attendance'`,
+    `and not name contains 'untitled'`,
+    `and (mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'`,
+    `or mimeType = 'application/vnd.google-apps.spreadsheet')`,
+    `and trashed = false`
+  ].join(' ');
+
+  const url = `https://www.googleapis.com/drive/v3/files`
+    + `?q=${encodeURIComponent(q)}`
+    + `&fields=files(id,name,mimeType),nextPageToken`
+    + `&pageSize=${maxFiles}`
+    + `&includeItemsFromAllDrives=true`
+    + `&supportsAllDrives=true`;
+
+  debugLog(`🔍 Searching: ${keyword}`);
+  debugLog(`📡 Query: ${q}`);
+
+  const res = await driveGet(url);
+
+  debugLog(`📥 Status: ${res.status}`);
+
+  const data = await res.json();
+
+  debugLog(`📦 Files returned: ${data.files ? data.files.length : 0}`);
+
+  if (data.files && data.files.length > 0) {
+    data.files.forEach(f => {
+      debugLog(`   → ${f.name} (${f.mimeType})`);
+    });
+  } else {
+    debugLog(`⚠️ No files matched for "${keyword}"`);
+  }
+
+  return data.files || [];
+}
+
+async function fetchFileBuffer(file) {
+  let url;
+  if (file.mimeType === 'application/vnd.google-apps.spreadsheet') {
+    // Export Google Sheet as xlsx
+    url = `https://www.googleapis.com/drive/v3/files/${file.id}/export`
+        + `?mimeType=application%2Fvnd.openxmlformats-officedocument.spreadsheetml.sheet`;
+  } else {
+    // Download raw xlsx
+    url = `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`;
+  }
+  const res = await driveGet(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.arrayBuffer();
+}
+
+// ─────────────────────────────────────────────────────────
+//  CONTACT EXTRACTION
+// ─────────────────────────────────────────────────────────
+
+function isValidEmail(email) {
+  return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email);
+}
+
+// Field detection: map header strings → field names
+const HEADER_PATTERNS = {
+  name     : /^(full[\s_-]?name|name|contact[\s_-]?name|person|contact|display[\s_-]?name)$/i,
+  email    : /^(e[\s_-]?mail(s|[\s_-]?address)?|email[\s_-]?id)$/i,
+  phone    : /^(phone|mobile|tel(ephone)?|contact[\s_-]?no\.?|cell(phone)?|ph\.?)$/i,
+  jobTitle : /^(job[\s_-]?title|title|designation|role|position|function)$/i,
+  linkedIn : /^(linkedin([\s_-]?url)?|li(nkedin)?[\s_-]?profile|linked[\s_-]?in)$/i,
+};
+
+// Fallback regexes for freeform data
+const RE = {
+  email    : /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g,
+  phone    : /(?<!\d)(\+?[\d][\d\s\-().]{5,}[\d])(?!\d)/g,
+  linkedIn : /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9\-_%]+\/?/gi,
+};
+
+function detectColumnMap(headerRow) {
+  const map = {};
+  headerRow.forEach((cell, i) => {
+    const h = String(cell ?? '').trim();
+    if (!h) return;
+    for (const [field, pat] of Object.entries(HEADER_PATTERNS)) {
+      if (map[field] === undefined && pat.test(h)) map[field] = i;
+    }
+  });
+  return map;
+}
+
+function cleanPhone(raw) {
+  if (!raw) return '';
+
+  // Remove everything except digits and +
+  let cleaned = raw.replace(/[^\d+]/g, '');
+
+  // Remove multiple + signs (keep only first if exists)
+  if (cleaned.includes('+')) {
+    cleaned = '+' + cleaned.replace(/\+/g, '');
+  }
+
+  // Basic sanity: must have at least 7 digits
+  const digits = cleaned.replace(/\D/g, '');
+  if (digits.length < 7) return '';
+
+  return cleaned;
+}
+
+function cleanLinkedIn(raw) {
+  const m = raw.match(/linkedin\.com\/in\/[a-zA-Z0-9\-_%]+/i);
+  return m ? 'https://www.' + m[0] : raw;
+}
+
+function extractFromSheet(sheet, sheetName, fileName, company) {
+  if (!sheet['!ref']) return [];
+
+  const range = XLSX.utils.decode_range(sheet['!ref']);
+  const rows  = [];
+
+  for (let r = range.s.r; r <= range.e.r; r++) {
+    const row = [];
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      const cell = sheet[XLSX.utils.encode_cell({ r, c })];
+      row.push(cell ? String(cell.v ?? '').trim() : '');
+    }
+    rows.push(row);
+  }
+
+  if (rows.length < 2) return [];
+  const source = `${fileName} › ${sheetName}`;
+
+  // ── Try header-based extraction first ──────────────
+  const colMap     = detectColumnMap(rows[0]);
+  const hasHeaders = Object.keys(colMap).length >= 2;
+
+  if (hasHeaders) {
+    const contacts = [];
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      const get = (field) => colMap[field] !== undefined ? (row[colMap[field]] || '') : '';
+
+      const email = get('email');
+      const rawPhones = (row.join(' ').match(RE.phone)) || [];
+      const phones = [...new Set(rawPhones.map(cleanPhone).filter(Boolean))];
+      const phone = phones[0] || '';
+      const rowStr = row.join(' ').toLowerCase();
+
+      // 🔥 NEW: ensure row contains company keyword
+      const companyRegex = new RegExp(`\\b${company.toLowerCase()}\\b`);
+      if (!companyRegex.test(rowStr)) continue;
+
+      if (!email || !isValidEmail(email)) continue;
+
+      contacts.push({
+        name     : get('name'),
+        email,
+        phone,
+        jobTitle : get('jobTitle'),
+        linkedIn : get('linkedIn') ? cleanLinkedIn(get('linkedIn')) : '',
+        sourceFile: source,
+      });
+    }
+    return contacts;
+  }
+
+  // ── Fallback: regex scan entire sheet ──────────────
+  const text      = rows.flat().join(' ');
+  const emails    = [...new Set((text.match(RE.email)    || []))];
+  const phones    = [...new Set((text.match(RE.phone)    || []).map(cleanPhone).filter(Boolean))];
+  const linkedIns = [...new Set((text.match(RE.linkedIn) || []).map(cleanLinkedIn))];
+
+  if (emails.length === 0 && phones.length === 0) return [];
+
+  // Best-effort row reconstruction: walk rows looking for
+  // rows that contain an email (use as anchor)
+  const contacts = [];
+
+  if (emails.length > 0) {
+    for (const row of rows) {
+      const rowStr = row.join(' ').toLowerCase();
+      const companyRegex = new RegExp(`\\b${company.toLowerCase()}\\b`);
+      if (!companyRegex.test(rowStr)) continue;
+      const emailMatch = rowStr.match(RE.email);
+      if (!emailMatch) continue;
+      const email = emailMatch[0];  
+      if (!isValidEmail(email)) continue;
+      const phoneM   = rowStr.match(RE.phone);
+      const liM      = rowStr.match(RE.linkedIn);
+      contacts.push({
+        name     : '',
+        email,
+        phone    : phoneM ? cleanPhone(phoneM[0]) : '',
+        jobTitle : '',
+        linkedIn : liM ? cleanLinkedIn(liM[0]) : '',
+        sourceFile: source,
+      });
+    }
+  } else {
+    // Only phones found
+    const maxLen = Math.min(phones.length, 50);
+    for (let i = 0; i < maxLen; i++) {
+      contacts.push({ name:'', email:'', phone: phones[i], jobTitle:'', linkedIn: linkedIns[i]||'', sourceFile: source });
+    }
+  }
+
+  return contacts.filter(c => c.email && isValidEmail(c.email));
+}
+
+function extractFromWorkbook(arrayBuffer, fileName, company) {
+  const wb = XLSX.read(arrayBuffer, { type: 'array' });
+  const contacts = [];
+  for (const name of wb.SheetNames) {
+    contacts.push(...extractFromSheet(wb.Sheets[name], name, fileName, company));
+  }
+  return contacts;
+}
+
+// ─────────────────────────────────────────────────────────
+//  DEDUPLICATION
+// ─────────────────────────────────────────────────────────
+function dedupe(contacts) {
+  const map = new Map();
+  for (const c of contacts) {
+    const key = c.email ? c.email.toLowerCase()
+                        : (c.phone ? c.phone.replace(/\D/g,'') : null);
+    if (!key) continue;
+    if (map.has(key)) {
+      const e = map.get(key);
+      for (const f of ['name','phone','jobTitle','linkedIn']) {
+        if (!e[f] && c[f]) e[f] = c[f];
+      }
+      if (!e.sourceFile.includes(c.sourceFile)) e.sourceFile += ' | ' + c.sourceFile;
+    } else {
+      map.set(key, { ...c });
+    }
+  }
+  return [...map.values()];
+}
+
+// ─────────────────────────────────────────────────────────
+//  MAIN EXTRACTION LOOP
+// ─────────────────────────────────────────────────────────
+async function startExtraction() {
+  if (isRunning) return;
+
+  const input = document.getElementById('companyInput').value.trim();
+  if (!input) { alert('Enter at least one company name.'); return; }
+
+  const companies = input.split('\n').map(s => s.trim()).filter(Boolean);
+  const maxFiles  = parseInt(document.getElementById('maxFiles').value, 10) || 10;
+
+  isRunning   = true;
+  allContacts = [];
+
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('progressPanel').classList.remove('hidden');
+  document.getElementById('resultsSection').classList.add('hidden');
+  document.getElementById('logEl').innerHTML      = '';
+  document.getElementById('resultsBody').innerHTML = '';
+  setBadge('Running…', 'badge-auth');
+  setProgress(0, companies.length);
+
+  for (let i = 0; i < companies.length; i++) {
+    const company = companies[i];
+    const logRow  = addLog('◌', true, `Searching Drive for <span class="co">${esc(company)}</span>…`);
+
+    try {
+      const files = await searchFiles(company, maxFiles);
+
+      if (files.length === 0) {
+        setLogDone(logRow, '–', `<span class="co">${esc(company)}</span> — <span class="td-dim">no files found</span>`);
+      } else {
+        setLogDone(logRow, '↓', `<span class="co">${esc(company)}</span> — ${files.length} file${files.length>1?'s':''} found, parsing…`);
+
+        const raw = [];
+        for (const file of files) {
+          try {
+            const buf      = await fetchFileBuffer(file);
+            const contacts = extractFromWorkbook(buf, file.name, company);
+            raw.push(...contacts);
+          } catch (e) {
+            addLog('✗', false, `<span class="er">Could not read "${esc(file.name)}": ${esc(e.message)}</span>`);
+          }
+        }
+
+        const deduped = dedupe(raw).map(c => ({ ...c, company }));
+        allContacts.push(...deduped);
+
+        if (deduped.length > 0) {
+          renderRows(deduped);
+          addLog('✓', false, `<span class="co">${esc(company)}</span> — <span class="ok">${deduped.length} contact${deduped.length>1?'s':''} extracted</span>`);
+        } else {
+          addLog('–', false, `<span class="co">${esc(company)}</span> — <span class="td-dim">files found but no contacts detected</span>`);
+        }
+      }
+    } catch (e) {
+      setLogDone(logRow, '✗', `<span class="co">${esc(company)}</span> — <span class="er">${esc(e.message)}</span>`);
+    }
+
+    setProgress(i + 1, companies.length);
+  }
+
+  // Done
+  isRunning = false;
+  document.getElementById('runBtn').disabled = false;
+  setBadge('Done', 'badge-active');
+  addLog('★', false, `<span class="am">Done — ${allContacts.length} contacts across ${companies.length} companies</span>`);
+
+  if (allContacts.length > 0) {
+    document.getElementById('resultsSection').classList.remove('hidden');
+    document.getElementById('resultsCount').textContent = `${allContacts.length} contacts`;
+  }
+}
+
+function setLogDone(row, icon, html) {
+  row.querySelector('.log-icon').className = 'log-icon';
+  row.querySelector('.log-icon').textContent = icon;
+  row.querySelector('.log-text').innerHTML = html;
+}
+
+// ─────────────────────────────────────────────────────────
+//  TABLE RENDERING
+// ─────────────────────────────────────────────────────────
+function renderRows(contacts) {
+  const tbody = document.getElementById('resultsBody');
+  document.getElementById('resultsSection').classList.remove('hidden');
+  document.getElementById('resultsCount').textContent = `${allContacts.length} contacts`;
+
+  for (const c of contacts) {
+    const tr = document.createElement('tr');
+    tr.dataset.search = [c.company, c.name, c.email, c.phone, c.jobTitle].join(' ').toLowerCase();
+    tr.innerHTML = `
+      <td class="td-co">${esc(c.company)}</td>
+      <td>${esc(c.name) || '<span class="td-dim">—</span>'}</td>
+      <td class="td-em">${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '<span class="td-dim">—</span>'}</td>
+      <td>${esc(c.phone) || '<span class="td-dim">—</span>'}</td>
+      <td>${esc(c.jobTitle) || '<span class="td-dim">—</span>'}</td>
+      <td>${c.linkedIn ? `<a href="${esc(c.linkedIn)}" target="_blank">↗ View</a>` : '<span class="td-dim">—</span>'}</td>
+      <td class="td-src" title="${esc(c.sourceFile)}">${esc(c.sourceFile)}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function filterTable() {
+  const q = document.getElementById('filterInput').value.toLowerCase();
+  document.querySelectorAll('#resultsBody tr').forEach(tr => {
+    tr.style.display = !q || tr.dataset.search.includes(q) ? '' : 'none';
+  });
+}
+
+// ─────────────────────────────────────────────────────────
+//  EXCEL EXPORT
+// ─────────────────────────────────────────────────────────
+function downloadExcel() {
+  if (allContacts.length === 0) return;
+
+  const wb      = XLSX.utils.book_new();
+  const HEADERS = ['Company','Name','Email','Phone','Job Title','LinkedIn','Source File'];
+  const WIDTHS  = [22,22,32,16,24,38,40].map(w => ({ wch: w }));
+
+  const toRow = c => [c.company, c.name, c.email, c.phone, c.jobTitle, c.linkedIn, c.sourceFile];
+
+  // Master sheet
+  const allWs = XLSX.utils.aoa_to_sheet([HEADERS, ...allContacts.map(toRow)]);
+  allWs['!cols'] = WIDTHS;
+  XLSX.utils.book_append_sheet(wb, allWs, 'All Contacts');
+
+  // Per-company sheets
+  const seen = {};
+  for (const c of allContacts) {
+    if (!seen[c.company]) seen[c.company] = [];
+    seen[c.company].push(c);
+  }
+  for (const [company, list] of Object.entries(seen)) {
+    const ws = XLSX.utils.aoa_to_sheet([HEADERS, ...list.map(toRow)]);
+    ws['!cols'] = WIDTHS;
+    XLSX.utils.book_append_sheet(wb, ws, company.slice(0, 31));
+  }
+
+  XLSX.writeFile(wb, 'contacts.xlsx');
+}
+
+// ─────────────────────────────────────────────────────────
+//  UTIL
+// ─────────────────────────────────────────────────────────
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>

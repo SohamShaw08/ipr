@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Outreach Hub</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --surface: #161616;
+      --surface2: #1e1e1e;
+      --surface3: #242424;
+      --border: #262626;
+      --border2: #333;
+      --amber: #f0a500;
+      --amber-dim: rgba(240,165,0,0.12);
+      --amber-dim2: rgba(240,165,0,0.06);
+      --green: #22c55e;
+      --green-dim: rgba(34,197,94,0.12);
+      --red: #ef4444;
+      --red-dim: rgba(239,68,68,0.12);
+      --blue: #7dd3fc;
+      --blue-dim: rgba(125,211,252,0.12);
+      --purple: #a78bfa;
+      --purple-dim: rgba(167,139,250,0.12);
+      --orange: #fb923c;
+      --orange-dim: rgba(251,146,60,0.12);
+      --text: #e2e2e2;
+      --text-dim: #888;
+      --text-dimmer: #484848;
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans', sans-serif;
+      --radius: 4px;
+    }
+
+    html { font-size: 14px; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+    }
+
+    /* ── Layout ── */
+    .app { max-width: 1100px; margin: 0 auto; padding: 28px 24px 60px; }
+
+    /* ── Header ── */
+    .header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0;
+      margin-bottom: 20px;
+    }
+    .header-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding-bottom: 16px;
+    }
+    .logo { font-family: var(--mono); font-size: 10px; color: var(--amber); letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 5px; }
+    .app-title { font-size: 20px; font-weight: 600; letter-spacing: -0.03em; }
+    .app-subtitle { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    /* Extraction queue indicator */
+    .queue-indicator {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 4px 10px;
+      border-radius: 2px;
+      background: var(--amber-dim);
+      color: var(--amber);
+      border: 1px solid var(--amber);
+      letter-spacing: 0.08em;
+      display: none;
+    }
+    .queue-indicator.active { display: flex; align-items: center; gap: 6px; }
+    .spin { animation: spin 0.8s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .badge { font-family: var(--mono); font-size: 10px; padding: 4px 10px; border-radius: 2px; letter-spacing: 0.1em; text-transform: uppercase; }
+    .badge-idle   { background: var(--surface2); color: var(--text-dimmer); border: 1px solid var(--border2); }
+    .badge-auth   { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber); }
+    .badge-active { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; gap: 0; border-top: 1px solid var(--border); margin-top: 0; }
+    .tab-btn {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 12px 18px;
+      background: none;
+      border: none;
+      color: var(--text-dimmer);
+      cursor: pointer;
+      border-top: 2px solid transparent;
+      margin-top: -1px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover { color: var(--text-dim); }
+    .tab-btn.active { color: var(--amber); border-top-color: var(--amber); }
+
+    /* ── Setup / Auth ── */
+    .setup-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--amber);
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .setup-toggle {
+      width: 100%; background: none; border: none; color: var(--text);
+      padding: 13px 18px; text-align: left; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: var(--sans); font-size: 13px; font-weight: 500;
+    }
+    .setup-toggle:hover { background: var(--surface2); }
+    .setup-arrow { font-family: var(--mono); font-size: 11px; color: var(--amber); transition: transform 0.2s; }
+    .setup-arrow.open { transform: rotate(90deg); }
+    .setup-body { padding: 0 18px 16px; display: none; }
+    .setup-body.open { display: block; }
+    .setup-steps { list-style: none; counter-reset: step; }
+    .setup-steps li {
+      counter-increment: step; padding: 7px 0 7px 28px; position: relative;
+      font-size: 12px; color: var(--text-dim); border-bottom: 1px solid var(--border); line-height: 1.7;
+    }
+    .setup-steps li:last-child { border-bottom: none; }
+    .setup-steps li::before {
+      content: counter(step); position: absolute; left: 0; top: 8px;
+      font-family: var(--mono); font-size: 10px; color: var(--amber); background: var(--amber-dim);
+      width: 18px; height: 18px; border-radius: 2px; display: flex; align-items: center; justify-content: center;
+    }
+    .setup-steps li strong { color: var(--text); font-weight: 500; }
+    .setup-steps li code {
+      font-family: var(--mono); font-size: 11px; background: var(--surface2);
+      border: 1px solid var(--border2); padding: 1px 5px; border-radius: 2px; color: var(--blue); word-break: break-all;
+    }
+
+    .auth-row {
+      display: flex; gap: 10px; align-items: center;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px;
+    }
+    .auth-row input {
+      flex: 1; background: var(--bg); border: 1px solid var(--border2); border-radius: 3px;
+      color: var(--text); font-family: var(--mono); font-size: 12px; padding: 8px 12px;
+      outline: none; transition: border-color 0.15s;
+    }
+    .auth-row input:focus { border-color: var(--amber); }
+    .auth-row input::placeholder { color: var(--text-dimmer); }
+    .connect-btn {
+      padding: 8px 16px; background: var(--amber); color: #000; border: none; border-radius: 3px;
+      font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+      text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: opacity 0.15s;
+    }
+    .connect-btn:hover { opacity: 0.88; }
+    .connect-btn.connected { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+    .connect-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .sheet-load-btn {
+      padding: 8px 14px; background: transparent; border: 1px solid var(--border2);
+      color: var(--text-dim); border-radius: 3px; font-family: var(--mono); font-size: 10px;
+      letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .sheet-load-btn:hover { border-color: var(--amber); color: var(--amber); }
+    .auth-divider { color: var(--text-dimmer); font-size: 11px; }
+
+    /* ── Generic panel ── */
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px;
+    }
+    .panel-label {
+      font-family: var(--mono); font-size: 9px; color: var(--text-dimmer);
+      text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 12px;
+    }
+
+    /* ── Dashboard: stat cards ── */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px 18px; position: relative; overflow: hidden;
+    }
+    .stat-card::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+      width: 3px; background: var(--amber);
+    }
+    .stat-card.green::before { background: var(--green); }
+    .stat-card.blue::before  { background: var(--blue); }
+    .stat-card.purple::before { background: var(--purple); }
+    .stat-lbl { font-family: var(--mono); font-size: 9px; color: var(--text-dimmer); text-transform: uppercase; letter-spacing: 0.12em; }
+    .stat-val { font-size: 28px; font-weight: 600; letter-spacing: -0.04em; margin: 6px 0 2px; color: var(--text); }
+    .stat-sub { font-size: 11px; color: var(--text-dim); }
+
+    /* ── Dashboard: two-column ── */
+    .dash-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+
+    /* ── Status bars ── */
+    .status-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .status-bar-row:last-child { margin-bottom: 0; }
+    .sbl { font-family: var(--mono); font-size: 10px; color: var(--text-dim); width: 90px; flex-shrink: 0; }
+    .sbt { height: 6px; flex: 1; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .sbf { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+    .sbf.done        { background: var(--green); }
+    .sbf.contacted   { background: var(--blue); }
+    .sbf.responded   { background: var(--purple); }
+    .sbf.searching   { background: var(--amber); }
+    .sbf.not-started { background: var(--text-dimmer); }
+    .sbf.dead        { background: var(--red); }
+    .sbn { font-family: var(--mono); font-size: 11px; color: var(--text); width: 30px; text-align: right; flex-shrink: 0; }
+
+    /* ── PC/DPC performance table ── */
+    .perf-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .perf-table th { font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dimmer); padding: 0 8px 8px 0; text-align: left; border-bottom: 1px solid var(--border); }
+    .perf-table td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .perf-table tr:last-child td { border-bottom: none; }
+    .mini-bar-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; width: 80px; }
+    .mini-bar-fill  { height: 100%; background: var(--amber); border-radius: 2px; transition: width 0.5s ease; }
+    .person-chip-sm {
+      font-family: var(--mono); font-size: 10px; padding: 2px 8px; border-radius: 2px;
+      background: var(--surface2); border: 1px solid var(--border2); color: var(--text-dim);
+      cursor: pointer; transition: all 0.12s;
+    }
+    .person-chip-sm:hover { border-color: var(--amber); color: var(--amber); }
+    .person-chip-sm.selected { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
+
+    /* ── Status pill ── */
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-family: var(--mono); font-size: 10px; padding: 3px 8px; border-radius: 2px;
+      letter-spacing: 0.06em; white-space: nowrap; border: 1px solid;
+    }
+    .status-pill.done        { background: var(--green-dim); color: var(--green); border-color: var(--green); }
+    .status-pill.contacted   { background: var(--blue-dim); color: var(--blue); border-color: var(--blue); }
+    .status-pill.responded   { background: var(--purple-dim); color: var(--purple); border-color: var(--purple); }
+    .status-pill.searching   { background: var(--amber-dim); color: var(--amber); border-color: var(--amber); }
+    .status-pill.not-started { background: var(--surface2); color: var(--text-dimmer); border-color: var(--border2); }
+    .status-pill.dead        { background: var(--red-dim); color: var(--red); border-color: var(--red); }
+
+    /* ── Table ── */
+    .toolbar {
+      display: flex; gap: 8px; margin-bottom: 10px; align-items: center; flex-wrap: wrap;
+    }
+    .toolbar-search {
+      flex: 1; min-width: 160px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 3px; color: var(--text); font-family: var(--mono); font-size: 11px;
+      padding: 7px 10px; outline: none;
+    }
+    .toolbar-search:focus { border-color: var(--amber); }
+    .toolbar-search::placeholder { color: var(--text-dimmer); }
+    .toolbar-select {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 3px;
+      color: var(--text-dim); font-family: var(--mono); font-size: 10px; padding: 7px 10px;
+      outline: none; cursor: pointer;
+    }
+    .toolbar-select:focus { border-color: var(--amber); }
+
+    .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; max-height: 520px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    thead { background: var(--surface2); position: sticky; top: 0; z-index: 2; }
+    th {
+      font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--text-dimmer); padding: 10px 12px; text-align: left;
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    td {
+      padding: 8px 12px; border-bottom: 1px solid var(--border); color: var(--text);
+      vertical-align: middle; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--surface); }
+    .td-co  { font-family: var(--mono); font-size: 11px; color: var(--amber); }
+    .td-em  { color: var(--blue); font-family: var(--mono); font-size: 11px; }
+    .td-src { font-family: var(--mono); font-size: 10px; color: var(--text-dimmer); }
+    .td-dim { color: var(--text-dimmer); font-size: 11px; }
+    td a { color: var(--purple); text-decoration: none; }
+    td a:hover { text-decoration: underline; }
+
+    /* inline status select in table */
+    .status-select {
+      background: transparent; border: none; font-family: var(--mono); font-size: 10px;
+      color: inherit; cursor: pointer; outline: none; width: 100%;
+    }
+
+    /* action buttons in table */
+    .action-btn {
+      padding: 3px 8px; background: transparent; border: 1px solid var(--border2);
+      color: var(--text-dimmer); border-radius: 2px; font-family: var(--mono); font-size: 9px;
+      letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; transition: all 0.12s; white-space: nowrap;
+    }
+    .action-btn:hover { border-color: var(--amber); color: var(--amber); }
+    .action-btn.loading { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Add Companies ── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+
+    .team-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; min-height: 30px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-family: var(--mono); font-size: 10px; padding: 4px 10px; border-radius: 2px;
+      background: var(--surface2); border: 1px solid var(--border2); color: var(--text-dim);
+      cursor: default;
+    }
+    .chip-remove { cursor: pointer; color: var(--text-dimmer); font-size: 12px; line-height: 1; }
+    .chip-remove:hover { color: var(--red); }
+
+    .add-person-row { display: flex; gap: 6px; }
+    .add-person-input {
+      flex: 1; background: var(--bg); border: 1px solid var(--border2); border-radius: 3px;
+      color: var(--text); font-family: var(--mono); font-size: 12px; padding: 7px 10px; outline: none;
+    }
+    .add-person-input:focus { border-color: var(--amber); }
+    .add-person-input::placeholder { color: var(--text-dimmer); }
+    .add-person-btn {
+      padding: 7px 12px; background: transparent; border: 1px solid var(--border2); border-radius: 3px;
+      color: var(--text-dim); font-family: var(--mono); font-size: 11px; cursor: pointer; transition: all 0.12s;
+    }
+    .add-person-btn:hover { border-color: var(--amber); color: var(--amber); }
+
+    .radio-group { display: flex; flex-direction: column; gap: 8px; }
+    .radio-opt {
+      display: flex; align-items: flex-start; gap: 8px; cursor: pointer;
+      font-size: 12px; color: var(--text-dim);
+    }
+    .radio-opt input[type=radio] { margin-top: 2px; accent-color: var(--amber); cursor: pointer; }
+    .radio-opt strong { color: var(--text); font-weight: 500; display: block; }
+    .radio-opt span { font-size: 11px; color: var(--text-dimmer); font-family: var(--mono); }
+
+    .manual-picker {
+      margin-top: 10px; background: var(--bg); border: 1px solid var(--border2);
+      border-radius: 3px; color: var(--text); font-family: var(--mono); font-size: 12px;
+      padding: 7px 10px; outline: none; width: 100%;
+    }
+
+    textarea {
+      width: 100%; background: var(--bg); border: 1px solid var(--border2); border-radius: 3px;
+      color: var(--text); font-family: var(--mono); font-size: 12px;
+      padding: 12px 14px; resize: vertical; min-height: 130px; outline: none;
+      line-height: 1.8; transition: border-color 0.15s;
+    }
+    textarea:focus { border-color: var(--amber); }
+    textarea::placeholder { color: var(--text-dimmer); }
+
+    .hint { font-size: 11px; color: var(--text-dimmer); margin-top: 6px; font-family: var(--mono); }
+    .max-files-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+    .max-files-row input[type=number] {
+      width: 52px; background: var(--bg); border: 1px solid var(--border2); border-radius: 3px;
+      color: var(--text); font-family: var(--mono); font-size: 12px; padding: 4px 6px; outline: none;
+    }
+
+    /* Preview table */
+    .preview-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; max-height: 280px; margin: 10px 0; }
+    .preview-wrap table { font-size: 11px; }
+    .preview-wrap th { font-size: 8px; }
+    .assigned-name { font-family: var(--mono); font-size: 11px; color: var(--purple); }
+    .load-count { font-family: var(--mono); font-size: 10px; color: var(--text-dimmer); }
+
+    /* ── Buttons ── */
+    .btn-primary {
+      padding: 12px 20px; background: var(--amber); color: #000; border: none; border-radius: 3px;
+      font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.1em;
+      text-transform: uppercase; cursor: pointer; transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-primary:active { transform: scale(0.995); }
+    .btn-primary:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .btn-secondary {
+      padding: 10px 16px; background: transparent; border: 1px solid var(--border2);
+      color: var(--text-dim); border-radius: 3px; font-family: var(--mono); font-size: 10px;
+      letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: all 0.15s;
+    }
+    .btn-secondary:hover { border-color: var(--text-dim); color: var(--text); }
+
+    .btn-green {
+      padding: 8px 14px; background: transparent; border: 1px solid var(--green);
+      color: var(--green); border-radius: 3px; font-family: var(--mono); font-size: 10px;
+      letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: background 0.15s;
+    }
+    .btn-green:hover { background: var(--green-dim); }
+
+    .btn-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+
+    /* ── Progress / log ── */
+    .progress-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 18px; margin-bottom: 12px;
+    }
+    .progress-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .progress-label { font-family: var(--mono); font-size: 9px; color: var(--text-dimmer); text-transform: uppercase; letter-spacing: 0.15em; }
+    .progress-frac  { font-family: var(--mono); font-size: 12px; color: var(--amber); }
+    .bar-track { height: 2px; background: var(--border); border-radius: 1px; overflow: hidden; }
+    .bar-fill  { height: 100%; background: var(--amber); border-radius: 1px; transition: width 0.35s ease; }
+    .log { margin-top: 12px; display: flex; flex-direction: column; gap: 3px; max-height: 160px; overflow-y: auto; }
+    .log-row { display: flex; align-items: flex-start; gap: 8px; font-family: var(--mono); font-size: 11px; line-height: 1.6; }
+    .log-icon { flex-shrink: 0; width: 14px; text-align: center; }
+    .log-text { color: var(--text-dim); }
+    .co { color: var(--text); font-weight: 500; }
+    .ok { color: var(--green); }
+    .er { color: var(--red); }
+    .am { color: var(--amber); }
+
+    /* ── Contacts tab ── */
+    .dl-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .contacts-count { font-family: var(--mono); font-size: 12px; color: var(--green); }
+
+    /* ── Empty state ── */
+    .empty-state {
+      text-align: center; padding: 48px 24px; color: var(--text-dimmer);
+      font-family: var(--mono); font-size: 12px; line-height: 2;
+    }
+    .empty-state .empty-icon { font-size: 28px; margin-bottom: 12px; opacity: 0.4; }
+
+    /* ── Filter person bar ── */
+    .person-filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+    .pf-label { font-family: var(--mono); font-size: 9px; color: var(--text-dimmer); text-transform: uppercase; letter-spacing: 0.12em; margin-right: 4px; }
+
+    /* ── Section divider ── */
+    .section-divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+    /* ── Util ── */
+    .hidden { display: none !important; }
+    .flex-gap { display: flex; gap: 8px; }
+    .text-dim { color: var(--text-dim); }
+    .text-dimmer { color: var(--text-dimmer); }
+    .mono { font-family: var(--mono); }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+    @media (max-width: 700px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .dash-cols { grid-template-columns: 1fr; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="app">
+
+  <!-- ── Header ── -->
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="logo">▸ Outreach Hub</div>
+        <div class="app-title">Summer Outreach Manager</div>
+        <div class="app-subtitle">Drive extraction · Sheet sync · PC/DPC assignment · Dashboard</div>
+      </div>
+      <div class="header-right">
+        <div class="queue-indicator" id="queueIndicator">
+          <span class="spin">◌</span>
+          <span id="queueText">Extracting…</span>
+        </div>
+        <div class="badge badge-idle" id="statusBadge">Not connected</div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">Dashboard</button>
+      <button class="tab-btn" data-tab="outreach" onclick="switchTab('outreach')">Outreach</button>
+      <button class="tab-btn" data-tab="add" onclick="switchTab('add')">Add Companies</button>
+      <button class="tab-btn" data-tab="contacts" onclick="switchTab('contacts')">Contacts</button>
+    </nav>
+  </div>
+
+  <!-- ── Setup banner ── -->
+  <div class="setup-banner">
+    <button class="setup-toggle" onclick="toggleSetup()">
+      <span>⚙ One-time Google Cloud setup (click to expand)</span>
+      <span class="setup-arrow" id="setupArrow">▶</span>
+    </button>
+    <div class="setup-body" id="setupBody">
+      <ol class="setup-steps">
+        <li>Go to <strong>console.cloud.google.com</strong> → create a new project</li>
+        <li>Enable both <strong>Google Drive API</strong> and <strong>Google Sheets API</strong> in APIs &amp; Services → Library</li>
+        <li>Go to <strong>OAuth consent screen</strong> → External → fill app name → Save</li>
+        <li><strong>Credentials → Create → OAuth 2.0 Client ID → Web application</strong></li>
+        <li>Under <strong>Authorised JavaScript origins</strong> add: <code>http://localhost:8080</code></li>
+        <li>Copy the <strong>Client ID</strong> and put it in your <code>.env</code> file as <code>CLIENT_ID=xxxx.apps.googleusercontent.com</code></li>
+        <li>Run: <code>python3 run.py</code> → open <code>http://localhost:8080</code></li>
+        <li>Your outreach Google Sheet should have a tab named <strong>Outreach</strong> with columns: <code>Company | Assigned To | Status | Contacts Found | Last Updated | Notes</code></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- ── Auth + Sheet ── -->
+  <div class="auth-row">
+    <button class="connect-btn" id="connectBtn" onclick="connectDrive()">Connect Drive</button>
+    <span class="auth-divider">·</span>
+    <input id="sheetIdInput" placeholder="Google Sheet ID  (from URL: /d/SHEET_ID/edit)" style="flex:2" />
+    <button class="sheet-load-btn" id="loadSheetBtn" onclick="loadSheet()" disabled>Load Sheet</button>
+  </div>
+
+  <!-- ── Tab: Dashboard ── -->
+  <div class="tab-panel" data-tab="dashboard">
+
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card">
+        <div class="stat-lbl">Companies</div>
+        <div class="stat-val" id="statTotal">—</div>
+        <div class="stat-sub">in outreach list</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-lbl">Contacts Found</div>
+        <div class="stat-val" id="statContacts">—</div>
+        <div class="stat-sub">across all firms</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="stat-lbl">Done</div>
+        <div class="stat-val" id="statDone">—</div>
+        <div class="stat-sub" id="statDonePct">of total</div>
+      </div>
+      <div class="stat-card purple">
+        <div class="stat-lbl">Team Size</div>
+        <div class="stat-val" id="statTeam">—</div>
+        <div class="stat-sub">PC + DPCs</div>
+      </div>
+    </div>
+
+    <!-- Person filter -->
+    <div class="person-filter-bar">
+      <span class="pf-label">Filter:</span>
+      <button class="person-chip-sm selected" data-person="all" onclick="setPersonFilter('all')">All</button>
+      <span id="personFilterChips"></span>
+    </div>
+
+    <div class="dash-cols">
+      <!-- Status breakdown -->
+      <div class="panel">
+        <div class="panel-label">Status Breakdown</div>
+        <div id="statusBreakdown">
+          <div class="empty-state"><div class="empty-icon">◫</div>Load a sheet to see status breakdown</div>
+        </div>
+      </div>
+      <!-- PC/DPC performance -->
+      <div class="panel">
+        <div class="panel-label">PC / DPC Performance</div>
+        <div id="teamPerf">
+          <div class="empty-state"><div class="empty-icon">◫</div>No team members yet — add them in Add Companies</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /dashboard -->
+
+  <!-- ── Tab: Outreach ── -->
+  <div class="tab-panel hidden" data-tab="outreach">
+
+    <div class="toolbar">
+      <input class="toolbar-search" id="outreachSearch" placeholder="Search companies…" oninput="renderOutreach()" />
+      <select class="toolbar-select" id="outreachPersonFilter" onchange="renderOutreach()">
+        <option value="all">All people</option>
+      </select>
+      <select class="toolbar-select" id="outreachStatusFilter" onchange="renderOutreach()">
+        <option value="all">All statuses</option>
+        <option value="Not Started">Not Started</option>
+        <option value="Searching">Searching</option>
+        <option value="Contacted">Contacted</option>
+        <option value="Responded">Responded</option>
+        <option value="Done">Done</option>
+        <option value="Dead">Dead</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Assigned To</th>
+            <th>Status</th>
+            <th>Contacts</th>
+            <th>Updated</th>
+            <th>Notes</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="outreachBody">
+          <tr><td colspan="7" class="empty-state">Load a sheet to see companies</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div><!-- /outreach -->
+
+  <!-- ── Tab: Add Companies ── -->
+  <div class="tab-panel hidden" data-tab="add">
+
+    <div class="two-col">
+      <!-- Team manager -->
+      <div class="panel">
+        <div class="panel-label">Team Members (PC / DPCs)</div>
+        <div class="team-chips" id="teamChips"></div>
+        <div class="add-person-row">
+          <input class="add-person-input" id="newPersonInput" placeholder="Add name…" onkeydown="if(event.key==='Enter') addTeamMember()" />
+          <button class="add-person-btn" onclick="addTeamMember()">+ Add</button>
+        </div>
+      </div>
+
+      <!-- Assignment mode -->
+      <div class="panel">
+        <div class="panel-label">Assignment Mode</div>
+        <div class="radio-group">
+          <label class="radio-opt">
+            <input type="radio" name="assignMode" value="manual" onchange="updateAssignMode()" />
+            <div><strong>Manual</strong><span>Pick one person for all new companies</span></div>
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="assignMode" value="equal" onchange="updateAssignMode()" />
+            <div><strong>Split Equally</strong><span>Round-robin across all team members</span></div>
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="assignMode" value="balance" checked onchange="updateAssignMode()" />
+            <div><strong>Balance Load</strong><span>Assigns to whoever has fewest active companies</span></div>
+          </label>
+        </div>
+        <select class="manual-picker hidden" id="manualPersonSelect"></select>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">Companies to Add</div>
+      <textarea id="addCompanyInput" placeholder="BlackRock&#10;Fidelity&#10;Vanguard&#10;…one per line"></textarea>
+      <div class="max-files-row">
+        <span class="text-dim" style="font-size:12px">Max Drive files per company:</span>
+        <input type="number" id="maxFilesAdd" value="10" min="1" max="50" />
+        <span class="hint">↳ Auto-extracts contacts from Drive after adding</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="previewAssignment()">Preview Assignment</button>
+      <button class="btn-primary" id="addBtn" onclick="addToOutreach()">⚡ Add to Outreach & Extract</button>
+    </div>
+
+    <div id="assignPreviewSection" class="hidden">
+      <hr class="section-divider" />
+      <div class="panel-label" style="margin-bottom:8px">Assignment Preview</div>
+      <div class="preview-wrap">
+        <table>
+          <thead><tr><th>Company</th><th>Assigned To</th><th>Current Load</th></tr></thead>
+          <tbody id="previewBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="progress-panel hidden" id="addProgressPanel">
+      <div class="progress-meta">
+        <span class="progress-label">Extraction Progress</span>
+        <span class="progress-frac" id="addProgressFrac">0 / 0</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="addBarFill" style="width:0%"></div></div>
+      <div class="log" id="addLogEl"></div>
+    </div>
+
+  </div><!-- /add -->
+
+  <!-- ── Tab: Contacts ── -->
+  <div class="tab-panel hidden" data-tab="contacts">
+
+    <div class="dl-header">
+      <div>
+        <div class="panel-label" style="margin:0">Extracted Contacts</div>
+        <div class="contacts-count" id="contactsCount" style="margin-top:4px">0 contacts</div>
+      </div>
+      <button class="btn-green" onclick="downloadExcel()">↓ Download Excel</button>
+    </div>
+
+    <div class="toolbar">
+      <input class="toolbar-search" id="contactsSearch" placeholder="Filter by name, email, company…" oninput="filterContacts()" />
+      <select class="toolbar-select" id="contactsPersonFilter" onchange="filterContacts()">
+        <option value="all">All people</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Job Title</th>
+            <th>LinkedIn</th>
+            <th>Source File</th>
+          </tr>
+        </thead>
+        <tbody id="contactsBody">
+          <tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-dimmer);font-family:var(--mono);font-size:12px">No contacts yet — add companies and run extraction</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div><!-- /contacts -->
+
+</div><!-- /app -->
+
+<script>
+// ════════════════════════════════════════════════════════
+//  CONFIG
+// ════════════════════════════════════════════════════════
+const CLIENT_ID = ''; // injected by run.py
+
+const OUTREACH_TAB     = 'Main';
+const CONTACTS_TAB     = 'Contacts';
+const OUTREACH_HEADERS = ['Company','Assigned To','Status','Contacts Found','Last Updated','Notes'];
+const CONTACTS_HEADERS = ['Company','Name','Email','Phone','Job Title','LinkedIn','Source File'];
+const STATUSES         = ['Not Started','Searching','Contacted','Responded','Done','Dead'];
+
+// ════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════
+let accessToken  = null;
+let tokenClient  = null;
+let state = {
+  sheetId    : localStorage.getItem('sheetId') || '',
+  team       : JSON.parse(localStorage.getItem('team') || '[]'),
+  companies  : [],   // [{rowIdx, name, assignedTo, status, contactsFound, lastUpdated, notes}]
+  contacts   : [],   // all extracted contacts
+  personFilter: 'all',
+  extractQueue: [],
+  extracting : false,
+};
+
+// ════════════════════════════════════════════════════════
+//  UI HELPERS
+// ════════════════════════════════════════════════════════
+function setBadge(txt, cls) {
+  const b = document.getElementById('statusBadge');
+  b.textContent = txt; b.className = 'badge ' + cls;
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.dataset.tab !== tab));
+  if (tab === 'dashboard') renderDashboard();
+  if (tab === 'outreach')  renderOutreach();
+  if (tab === 'contacts')  renderContacts();
+}
+
+function toggleSetup() {
+  document.getElementById('setupBody').classList.toggle('open');
+  document.getElementById('setupArrow').classList.toggle('open');
+}
+
+function statusClass(s) {
+  return (s || 'not-started').toLowerCase().replace(/ /g, '-');
+}
+
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function today() {
+  return new Date().toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
+}
+
+function addLog(logEl, icon, spin, html) {
+  const row = document.createElement('div');
+  row.className = 'log-row';
+  row.innerHTML = `<span class="log-icon${spin?' spin':''}">${icon}</span><span class="log-text">${html}</span>`;
+  logEl.appendChild(row);
+  logEl.scrollTop = logEl.scrollHeight;
+  return row;
+}
+function setLogDone(row, icon, html) {
+  row.querySelector('.log-icon').className = 'log-icon';
+  row.querySelector('.log-icon').textContent = icon;
+  row.querySelector('.log-text').innerHTML = html;
+}
+
+function saveTeam() {
+  localStorage.setItem('team', JSON.stringify(state.team));
+}
+function saveSheetId() {
+  localStorage.setItem('sheetId', state.sheetId);
+}
+
+// ════════════════════════════════════════════════════════
+//  AUTH
+// ════════════════════════════════════════════════════════
+function connectDrive() {
+  if (!CLIENT_ID) { alert('CLIENT_ID not set — check your .env and run.py'); return; }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id : CLIENT_ID,
+    scope     : [
+      'https://www.googleapis.com/auth/drive.readonly',
+      'https://www.googleapis.com/auth/spreadsheets'
+    ].join(' '),
+    callback  : (res) => {
+      if (res.error) { alert('Auth error: ' + res.error); return; }
+      accessToken = res.access_token;
+      document.getElementById('connectBtn').textContent = '✓ Connected';
+      document.getElementById('connectBtn').classList.add('connected');
+      document.getElementById('loadSheetBtn').disabled = false;
+      setBadge('Drive connected', 'badge-active');
+      // pre-fill sheet ID from localStorage
+      if (state.sheetId) document.getElementById('sheetIdInput').value = state.sheetId;
+    }
+  });
+  tokenClient.requestAccessToken();
+  setBadge('Authorising…', 'badge-auth');
+}
+
+async function authFetch(url, opts = {}) {
+  const headers = { ...opts.headers, Authorization: `Bearer ${accessToken}` };
+  const res = await fetch(url, { ...opts, headers });
+  if (res.status === 401 && tokenClient) {
+    await new Promise(resolve => {
+      tokenClient.callback = r => { if (!r.error) { accessToken = r.access_token; resolve(); } };
+      tokenClient.requestAccessToken({ prompt: '' });
+    });
+    return fetch(url, { ...opts, headers: { ...opts.headers, Authorization: `Bearer ${accessToken}` } });
+  }
+  return res;
+}
+
+// ════════════════════════════════════════════════════════
+//  SHEETS API
+// ════════════════════════════════════════════════════════
+async function sheetsGet(range) {
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${state.sheetId}/values/${encodeURIComponent(range)}`;
+  const res = await authFetch(url);
+  if (!res.ok) throw new Error(`Sheets read ${res.status}`);
+  return res.json();
+}
+
+async function sheetsAppend(range, values) {
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${state.sheetId}/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
+  const res = await authFetch(url, {
+    method : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body   : JSON.stringify({ values })
+  });
+  if (!res.ok) throw new Error(`Sheets append ${res.status}`);
+  return res.json();
+}
+
+async function sheetsUpdate(range, values) {
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${state.sheetId}/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`;
+  const res = await authFetch(url, {
+    method : 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body   : JSON.stringify({ values })
+  });
+  if (!res.ok) throw new Error(`Sheets update ${res.status}`);
+  return res.json();
+}
+
+async function ensureSheetTabs() {
+  // Get existing sheet names
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${state.sheetId}?fields=sheets.properties.title`;
+  const res = await authFetch(url);
+  const data = await res.json();
+  const existing = (data.sheets || []).map(s => s.properties.title);
+
+  const toAdd = [];
+  if (!existing.includes(OUTREACH_TAB)) toAdd.push(OUTREACH_TAB);
+  if (!existing.includes(CONTACTS_TAB)) toAdd.push(CONTACTS_TAB);
+
+  if (toAdd.length > 0) {
+    const batchUrl = `https://sheets.googleapis.com/v4/spreadsheets/${state.sheetId}:batchUpdate`;
+    await authFetch(batchUrl, {
+      method : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body   : JSON.stringify({ requests: toAdd.map(title => ({ addSheet: { properties: { title } } })) })
+    });
+    // Write headers
+    if (toAdd.includes(OUTREACH_TAB))
+      await sheetsUpdate(`${OUTREACH_TAB}!A1`, [OUTREACH_HEADERS]);
+    if (toAdd.includes(CONTACTS_TAB))
+      await sheetsUpdate(`${CONTACTS_TAB}!A1`, [CONTACTS_HEADERS]);
+  }
+}
+
+async function loadSheet() {
+  const id = document.getElementById('sheetIdInput').value.trim();
+  if (!id) { alert('Paste your Google Sheet ID first.'); return; }
+  state.sheetId = id;
+  saveSheetId();
+
+  setBadge('Loading…', 'badge-auth');
+  try {
+    await ensureSheetTabs();
+
+    // Load outreach (Reading columns A through I)
+    const data = await sheetsGet(`${OUTREACH_TAB}!A:I`); 
+    const rows = data.values || [];
+    
+    // Skip header row
+    state.companies = rows.slice(1).map((r, i) => ({
+      rowIdx      : i + 2,          
+      name        : r[0] ? r[0].trim() : '',                  // Col A: Company
+      assignedTo  : r[1] ? r[1].trim() : 'Unassigned',        // Col B: PC/DPC
+      status      : r[6] ? r[6].trim() : 'Not Started',       // Col G: Status
+      contactsFound: 0, 
+      lastUpdated : '', 
+      notes       : r[7] ? r[7].trim() : '',                  // Col H: Comments
+    })).filter(c => c.name);
+
+    // DYNAMICALLY EXTRACT TEAM MEMBERS:
+    // This looks at all allotted names in the sheet and updates the app's team list automatically
+    const uniqueTeamMembers = new Set();
+    state.companies.forEach(company => {
+      if (company.assignedTo && company.assignedTo !== 'Unassigned') {
+        uniqueTeamMembers.add(company.assignedTo);
+      }
+    });
+    // Override the app's team list with the unique names from the sheet
+    state.team = Array.from(uniqueTeamMembers).sort();
+
+    // Load contacts
+    const cdata = await sheetsGet(`${CONTACTS_TAB}!A:G`);
+    const crows = (cdata.values || []).slice(1);
+    state.contacts = crows.map(r => ({
+      company   : r[0] || '',
+      name      : r[1] || '',
+      email     : r[2] || '',
+      phone     : r[3] || '',
+      jobTitle  : r[4] || '',
+      linkedIn  : r[5] || '',
+      sourceFile: r[6] || '',
+    })).filter(c => c.email || c.phone);
+
+    setBadge('Sheet loaded', 'badge-active');
+    renderDashboard();
+    renderOutreach();
+    renderContacts();
+    populatePersonFilters();
+    renderTeamChips();
+  } catch(e) {
+    setBadge('Error', 'badge-idle');
+    alert('Could not load sheet: ' + e.message);
+  }
+}
+
+async function updateCompanyRow(rowIdx, fields) {
+  // fields: {status, contactsFound, lastUpdated, notes}
+  const company = state.companies.find(c => c.rowIdx === rowIdx);
+  if (!company) return;
+  Object.assign(company, fields);
+  const row = [company.name, company.assignedTo, company.status, company.contactsFound, company.lastUpdated, company.notes];
+  await sheetsUpdate(`${OUTREACH_TAB}!A${rowIdx}:F${rowIdx}`, [row]);
+}
+
+async function appendContactsToSheet(contacts) {
+  if (contacts.length === 0) return;
+  const rows = contacts.map(c => [c.company, c.name, c.email, c.phone, c.jobTitle, c.linkedIn, c.sourceFile]);
+  await sheetsAppend(`${CONTACTS_TAB}!A:G`, rows);
+}
+
+// ════════════════════════════════════════════════════════
+//  DRIVE API
+// ════════════════════════════════════════════════════════
+async function searchFiles(keyword, maxFiles) {
+  const safe = keyword.replace(/'/g, "\\'");
+  const q = [
+    `(name contains '${safe}' or fullText contains '${safe}')`,
+    `and not name contains 'preferences'`, `and not name contains 'student'`,
+    `and not name contains 'slotting'`, `and not name contains 'offer'`,
+    `and not name contains 'interview'`, `and not name contains 'shortlist'`,
+    `and not name contains 'schedule'`, `and not name contains 'attendance'`,
+    `and not name contains 'untitled'`,
+    `and (mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'`,
+    `or mimeType = 'application/vnd.google-apps.spreadsheet')`,
+    `and trashed = false`
+  ].join(' ');
+  const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,mimeType)&pageSize=${maxFiles}&includeItemsFromAllDrives=true&supportsAllDrives=true`;
+  const res = await authFetch(url);
+  const data = await res.json();
+  return data.files || [];
+}
+
+async function fetchFileBuffer(file) {
+  const url = file.mimeType === 'application/vnd.google-apps.spreadsheet'
+    ? `https://www.googleapis.com/drive/v3/files/${file.id}/export?mimeType=application%2Fvnd.openxmlformats-officedocument.spreadsheetml.sheet`
+    : `https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`;
+  const res = await authFetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.arrayBuffer();
+}
+
+// ════════════════════════════════════════════════════════
+//  CONTACT EXTRACTION
+// ════════════════════════════════════════════════════════
+function isValidEmail(email) {
+  return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email);
+}
+
+const HEADER_PATTERNS = {
+  name     : /^(full[\s_-]?name|name|contact[\s_-]?name|person|contact|display[\s_-]?name)$/i,
+  email    : /^(e[\s_-]?mail(s|[\s_-]?address)?|email[\s_-]?id)$/i,
+  phone    : /^(phone|mobile|tel(ephone)?|contact[\s_-]?no\.?|cell(phone)?|ph\.?)$/i,
+  jobTitle : /^(job[\s_-]?title|title|designation|role|position|function)$/i,
+  linkedIn : /^(linkedin([\s_-]?url)?|li(nkedin)?[\s_-]?profile|linked[\s_-]?in)$/i,
+};
+
+const RE = {
+  email    : /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g,
+  phone    : /(?<!\d)(\+?[\d][\d\s\-().]{5,}[\d])(?!\d)/g,
+  linkedIn : /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9\-_%]+\/?/gi,
+};
+
+function detectColumnMap(headerRow) {
+  const map = {};
+  headerRow.forEach((cell, i) => {
+    const h = String(cell ?? '').trim();
+    if (!h) return;
+    for (const [field, pat] of Object.entries(HEADER_PATTERNS)) {
+      if (map[field] === undefined && pat.test(h)) map[field] = i;
+    }
+  });
+  return map;
+}
+
+function cleanPhone(raw) {
+  if (!raw) return '';
+  let cleaned = raw.replace(/[^\d+]/g, '');
+  if (cleaned.includes('+')) cleaned = '+' + cleaned.replace(/\+/g, '');
+  const digits = cleaned.replace(/\D/g, '');
+  if (digits.length < 7) return '';
+  return cleaned;
+}
+
+function cleanLinkedIn(raw) {
+  const m = raw.match(/linkedin\.com\/in\/[a-zA-Z0-9\-_%]+/i);
+  return m ? 'https://www.' + m[0] : raw;
+}
+
+function extractFromSheet(sheet, sheetName, fileName, company) {
+  if (!sheet['!ref']) return [];
+  const range = XLSX.utils.decode_range(sheet['!ref']);
+  const rows  = [];
+  for (let r = range.s.r; r <= range.e.r; r++) {
+    const row = [];
+    for (let c = range.s.c; c <= range.e.c; c++) {
+      const cell = sheet[XLSX.utils.encode_cell({ r, c })];
+      row.push(cell ? String(cell.v ?? '').trim() : '');
+    }
+    rows.push(row);
+  }
+  if (rows.length < 2) return [];
+  const source = `${fileName} › ${sheetName}`;
+  const colMap = detectColumnMap(rows[0]);
+  const hasHeaders = Object.keys(colMap).length >= 2;
+
+  if (hasHeaders) {
+    const contacts = [];
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      const get = f => colMap[f] !== undefined ? (row[colMap[f]] || '') : '';
+      const email = get('email');
+      const rowStr = row.join(' ').toLowerCase();
+      const companyRegex = new RegExp(`\\b${company.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`);
+      if (!companyRegex.test(rowStr)) continue;
+      if (!email || !isValidEmail(email)) continue;
+      const rawPhones = row.join(' ').match(RE.phone) || [];
+      const phones = [...new Set(rawPhones.map(cleanPhone).filter(Boolean))];
+      contacts.push({
+        name: get('name'), email, phone: phones[0] || '',
+        jobTitle: get('jobTitle'),
+        linkedIn: get('linkedIn') ? cleanLinkedIn(get('linkedIn')) : '',
+        sourceFile: source,
+      });
+    }
+    return contacts;
+  }
+
+  // Fallback: regex scan
+  const contacts = [];
+  for (const row of rows) {
+    const rowStr = row.join(' ');
+    const companyRegex = new RegExp(`\\b${company.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`);
+    if (!companyRegex.test(rowStr.toLowerCase())) continue;
+    const emailMatch = rowStr.match(RE.email);
+    if (!emailMatch) continue;
+    const email = emailMatch[0];
+    if (!isValidEmail(email)) continue;
+    const phoneM = rowStr.match(RE.phone);
+    const liM    = rowStr.match(RE.linkedIn);
+    contacts.push({
+      name: '', email, phone: phoneM ? cleanPhone(phoneM[0]) : '',
+      jobTitle: '', linkedIn: liM ? cleanLinkedIn(liM[0]) : '', sourceFile: source,
+    });
+  }
+  return contacts.filter(c => isValidEmail(c.email));
+}
+
+function extractFromWorkbook(arrayBuffer, fileName, company) {
+  const wb = XLSX.read(arrayBuffer, { type: 'array' });
+  const contacts = [];
+  for (const name of wb.SheetNames) {
+    contacts.push(...extractFromSheet(wb.Sheets[name], name, fileName, company));
+  }
+  return contacts;
+}
+
+function dedupe(contacts) {
+  const map = new Map();
+  for (const c of contacts) {
+    const key = c.email ? c.email.toLowerCase() : (c.phone ? c.phone.replace(/\D/g,'') : null);
+    if (!key) continue;
+    if (map.has(key)) {
+      const e = map.get(key);
+      for (const f of ['name','phone','jobTitle','linkedIn']) if (!e[f] && c[f]) e[f] = c[f];
+      if (!e.sourceFile.includes(c.sourceFile)) e.sourceFile += ' | ' + c.sourceFile;
+    } else {
+      map.set(key, { ...c });
+    }
+  }
+  return [...map.values()];
+}
+
+// ════════════════════════════════════════════════════════
+//  DASHBOARD
+// ════════════════════════════════════════════════════════
+function renderDashboard() {
+  const filter = state.personFilter;
+  const companies = filter === 'all' ? state.companies
+    : state.companies.filter(c => c.assignedTo === filter);
+
+  // Stats
+  const total = companies.length;
+  const done  = companies.filter(c => c.status === 'Done').length;
+  const totalContacts = filter === 'all' ? state.contacts.length
+    : state.contacts.filter(c => {
+        const co = state.companies.find(x => x.name === c.company);
+        return co && co.assignedTo === filter;
+      }).length;
+
+  document.getElementById('statTotal').textContent    = total;
+  document.getElementById('statContacts').textContent = totalContacts;
+  document.getElementById('statDone').textContent     = done;
+  document.getElementById('statDonePct').textContent  = total ? `${Math.round(done/total*100)}% of total` : 'of total';
+  document.getElementById('statTeam').textContent     = state.team.length;
+
+// Status breakdown
+  const statusCounts = {};
+  let doneN = 0, deadN = 0;
+  state.companies.forEach(c => {
+    const s = c.status || 'Not Started';
+    statusCounts[s] = (statusCounts[s] || 0) + 1;
+    
+    // Count your specific custom statuses as "Done" or "Dead"
+    const sLower = s.toLowerCase();
+    if (sLower.includes('registered') || sLower.includes('in talks')) doneN++;
+    if (sLower.includes('not interested') || s === 'Dead') deadN++;
+  });
+
+  document.getElementById('statTotal').textContent = state.companies.length;
+  document.getElementById('statDone').textContent = doneN;
+  document.getElementById('statDonePct').textContent = state.companies.length ? Math.round(doneN / state.companies.length * 100) + '% hit rate' : 'of total';
+  document.getElementById('statTeam').textContent = state.team.length;
+
+  const maxCount = Math.max(...Object.values(statusCounts), 1);
+  document.getElementById('statusBars').innerHTML = Object.keys(statusCounts)
+    .sort((a,b) => statusCounts[b] - statusCounts[a])
+    .map(s => `
+      <div class="status-bar-row">
+        <span class="sbl">${esc(s)}</span>
+        <div class="sbt"><div class="sbf ${statusClass(s)}" style="width:${statusCounts[s]/maxCount*100}%; background-color: var(--blue);"></div></div>
+        <span class="sbn">${statusCounts[s]}</span>
+      </div>`).join('');
+
+  // Team performance
+  if (state.team.length === 0) {
+    document.getElementById('teamPerf').innerHTML = `<div class="empty-state">Load a sheet to sync team</div>`;
+    return;
+  }
+  document.getElementById('teamPerf').innerHTML = state.team.map(person => {
+    const assigned = state.companies.filter(c => c.assignedTo === person);
+    
+    // Calculate performance based on your custom sheet statuses
+    const pDone = assigned.filter(c => c.status.toLowerCase().includes('registered') || c.status.toLowerCase().includes('in talks')).length;
+    const pDead = assigned.filter(c => c.status.toLowerCase().includes('not interested')).length;
+    const pActive = assigned.length - pDone - pDead;
+    
+    const pct = assigned.length ? Math.round(pDone / assigned.length * 100) : 0;
+    return `<tr>
+      <td><span class="person-chip-sm${state.personFilter === person ? ' selected' : ''}" onclick="setPersonFilter('${esc(person)}')">${esc(person)}</span></td>
+      <td class="mono" style="color:var(--text)">${assigned.length}</td>
+      <td class="mono" style="color:var(--green)">${pDone}</td>
+      <td class="mono" style="color:var(--amber)">${pActive}</td>
+      <td><div class="mini-bar-track"><div class="mini-bar-fill" style="width:${pct}%"></div></div></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('teamPerf').innerHTML = `
+    <table class="perf-table">
+      <thead><tr><th>Person</th><th>Assigned</th><th>Done</th><th>Active</th><th colspan="2">Hit Rate</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+function setPersonFilter(person) {
+  state.personFilter = person;
+  // Update chips
+  document.querySelectorAll('.person-chip-sm').forEach(b => b.classList.toggle('selected', b.dataset.person === person));
+  renderDashboard();
+}
+
+function populatePersonFilters() {
+  // Dashboard person chips
+  const chipContainer = document.getElementById('personFilterChips');
+  chipContainer.innerHTML = state.team.map(p =>
+    `<button class="person-chip-sm" data-person="${esc(p)}" onclick="setPersonFilter('${esc(p)}')">${esc(p)}</button>`
+  ).join('');
+
+  // Outreach person filter select
+  const outSelect = document.getElementById('outreachPersonFilter');
+  const cSelect   = document.getElementById('contactsPersonFilter');
+  [outSelect, cSelect].forEach(sel => {
+    sel.innerHTML = `<option value="all">All people</option>` +
+      state.team.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  });
+}
+
+// ════════════════════════════════════════════════════════
+//  OUTREACH TABLE
+// ════════════════════════════════════════════════════════
+function renderOutreach() {
+  const q      = (document.getElementById('outreachSearch')?.value || '').toLowerCase();
+  const person = document.getElementById('outreachPersonFilter')?.value || 'all';
+  const status = document.getElementById('outreachStatusFilter')?.value || 'all';
+
+  const filtered = state.companies.filter(c => {
+    if (person !== 'all' && c.assignedTo !== person) return false;
+    if (status !== 'all' && c.status !== status) return false;
+    if (q && !`${c.name} ${c.assignedTo} ${c.status} ${c.notes}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const tbody = document.getElementById('outreachBody');
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-dimmer);font-family:var(--mono);font-size:12px">No companies match the current filter</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(c => {
+    const sc = statusClass(c.status);
+    const statusOpts = STATUSES.map(s => `<option value="${s}"${c.status===s?' selected':''}>${s}</option>`).join('');
+    return `<tr data-row="${c.rowIdx}">
+      <td class="td-co">${esc(c.name)}</td>
+      <td style="color:var(--purple);font-family:var(--mono);font-size:11px">${esc(c.assignedTo) || '<span class="td-dim">—</span>'}</td>
+      <td>
+        <span class="status-pill ${sc}">
+          <select class="status-select" onchange="changeStatus(${c.rowIdx}, this.value)" style="color:inherit;background:transparent;border:none;font-family:inherit;font-size:inherit;cursor:pointer;outline:none;">
+            ${statusOpts}
+          </select>
+        </span>
+      </td>
+      <td class="mono" style="color:var(--green)">${c.contactsFound || '<span class="td-dim">0</span>'}</td>
+      <td class="td-dim">${esc(c.lastUpdated) || '—'}</td>
+      <td class="td-dim" title="${esc(c.notes)}">${esc(c.notes) || '—'}</td>
+      <td>
+        <button class="action-btn" onclick="extractSingle(${c.rowIdx})">⚡ Extract</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function changeStatus(rowIdx, newStatus) {
+  try {
+    await updateCompanyRow(rowIdx, { status: newStatus, lastUpdated: today() });
+    renderOutreach();
+    renderDashboard();
+  } catch(e) {
+    alert('Could not update sheet: ' + e.message);
+  }
+}
+
+async function extractSingle(rowIdx) {
+  const company = state.companies.find(c => c.rowIdx === rowIdx);
+  if (!company) return;
+  const btn = document.querySelector(`tr[data-row="${rowIdx}"] .action-btn`);
+  if (btn) { btn.textContent = '◌ Running'; btn.classList.add('loading'); }
+
+  try {
+    const maxFiles = parseInt(document.getElementById('maxFilesAdd').value) || 10;
+    const files = await searchFiles(company.name, maxFiles);
+    let raw = [];
+    for (const file of files) {
+      try {
+        const buf = await fetchFileBuffer(file);
+        raw.push(...extractFromWorkbook(buf, file.name, company.name));
+      } catch {}
+    }
+    const deduped = dedupe(raw).map(c => ({ ...c, company: company.name }));
+
+    // Merge into state
+    deduped.forEach(nc => {
+      if (!state.contacts.some(e => e.email === nc.email)) state.contacts.push(nc);
+    });
+
+    // Update sheet
+    await updateCompanyRow(rowIdx, {
+      status: deduped.length > 0 ? 'Contacted' : company.status,
+      contactsFound: deduped.length,
+      lastUpdated: today(),
+    });
+    if (deduped.length > 0) await appendContactsToSheet(deduped);
+
+    renderOutreach();
+    renderContacts();
+    renderDashboard();
+  } catch(e) {
+    alert('Extraction failed: ' + e.message);
+  } finally {
+    if (btn) { btn.textContent = '⚡ Extract'; btn.classList.remove('loading'); }
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  TEAM MANAGEMENT
+// ════════════════════════════════════════════════════════
+function addTeamMember() {
+  const inp = document.getElementById('newPersonInput');
+  const name = inp.value.trim();
+  if (!name || state.team.includes(name)) { inp.value = ''; return; }
+  state.team.push(name);
+  saveTeam();
+  inp.value = '';
+  renderTeamChips();
+  populatePersonFilters();
+  renderDashboard();
+  updateManualPersonSelect();
+}
+
+function removeTeamMember(name) {
+  state.team = state.team.filter(t => t !== name);
+  saveTeam();
+  renderTeamChips();
+  populatePersonFilters();
+  renderDashboard();
+  updateManualPersonSelect();
+}
+
+function renderTeamChips() {
+  const container = document.getElementById('teamChips');
+  if (!container) return;
+  container.innerHTML = state.team.length === 0
+    ? `<span class="text-dimmer" style="font-size:11px;font-family:var(--mono)">No team members yet</span>`
+    : state.team.map(p => `
+        <span class="chip">
+          ${esc(p)}
+          <span class="chip-remove" onclick="removeTeamMember('${esc(p)}')" title="Remove">×</span>
+        </span>`).join('');
+}
+
+function updateManualPersonSelect() {
+  const sel = document.getElementById('manualPersonSelect');
+  if (!sel) return;
+  sel.innerHTML = state.team.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+}
+
+function updateAssignMode() {
+  const mode = document.querySelector('input[name="assignMode"]:checked')?.value;
+  document.getElementById('manualPersonSelect').classList.toggle('hidden', mode !== 'manual');
+}
+
+// ════════════════════════════════════════════════════════
+//  ASSIGNMENT
+// ════════════════════════════════════════════════════════
+function getActiveLoad() {
+  const load = {};
+  state.team.forEach(p => load[p] = 0);
+  state.companies.filter(c => !['Done','Dead'].includes(c.status))
+    .forEach(c => { if (load[c.assignedTo] !== undefined) load[c.assignedTo]++; });
+  return load;
+}
+
+function computeAssignments(companies) {
+  if (state.team.length === 0) return companies.map(c => ({ company: c, assignedTo: 'Unassigned', load: 0 }));
+  const mode = document.querySelector('input[name="assignMode"]:checked')?.value || 'balance';
+
+  if (mode === 'manual') {
+    const person = document.getElementById('manualPersonSelect').value;
+    const load = getActiveLoad();
+    return companies.map(c => ({ company: c, assignedTo: person, load: load[person] || 0 }));
+  }
+
+  if (mode === 'equal') {
+    const load = getActiveLoad();
+    return companies.map((c, i) => {
+      const person = state.team[i % state.team.length];
+      return { company: c, assignedTo: person, load: load[person] || 0 };
+    });
+  }
+
+  // balance
+  const load = getActiveLoad();
+  return companies.map(c => {
+    const person = state.team.reduce((min, p) => (load[p] || 0) < (load[min] || 0) ? p : min, state.team[0]);
+    load[person] = (load[person] || 0) + 1;
+    return { company: c, assignedTo: person, load: (load[person] || 1) - 1 };
+  });
+}
+
+function previewAssignment() {
+  const raw = (document.getElementById('addCompanyInput').value || '').trim();
+  if (!raw) { alert('Enter at least one company name.'); return; }
+  const companies = raw.split('\n').map(s => s.trim()).filter(Boolean);
+  const assignments = computeAssignments(companies);
+
+  document.getElementById('previewBody').innerHTML = assignments.map(a => `
+    <tr>
+      <td class="td-co">${esc(a.company)}</td>
+      <td class="assigned-name">${esc(a.assignedTo)}</td>
+      <td class="load-count">${a.load} active</td>
+    </tr>`).join('');
+
+  document.getElementById('assignPreviewSection').classList.remove('hidden');
+}
+
+// ════════════════════════════════════════════════════════
+//  ADD TO OUTREACH + EXTRACT
+// ════════════════════════════════════════════════════════
+async function addToOutreach() {
+  if (!state.sheetId) { alert('Load a sheet first.'); return; }
+  const raw = (document.getElementById('addCompanyInput').value || '').trim();
+  if (!raw) { alert('Enter at least one company name.'); return; }
+
+  const companies = raw.split('\n').map(s => s.trim()).filter(Boolean)
+    .filter(name => !state.companies.some(c => c.name.toLowerCase() === name.toLowerCase()));
+
+  if (companies.length === 0) { alert('All listed companies are already in the outreach sheet.'); return; }
+
+  const assignments = computeAssignments(companies);
+  const maxFiles = parseInt(document.getElementById('maxFilesAdd').value) || 10;
+
+  const btn = document.getElementById('addBtn');
+  btn.disabled = true;
+  document.getElementById('addProgressPanel').classList.remove('hidden');
+  document.getElementById('addLogEl').innerHTML = '';
+  document.getElementById('assignPreviewSection').classList.add('hidden');
+
+  const logEl = document.getElementById('addLogEl');
+
+  // 1. Append rows to sheet exactly matching the 9-column format
+  const newRows = assignments.map(a => [
+    a.company,      // Col A: Company
+    a.assignedTo,   // Col B: PC/DPC
+    '',             // Col C: HR Name (blank)
+    '',             // Col D: HR Linkedin (blank)
+    '',             // Col E: HR Email (blank)
+    '',             // Col F: HR Contact (blank)
+    'Searching',    // Col G: Status
+    '',             // Col H: Comments (blank)
+    ''              // Col I: Comments (Cores) (blank)
+  ]);
+  
+  let startRow = 2;
+  try {
+    // Make sure to append across range A to I
+    const appendRes = await sheetsAppend(`${OUTREACH_TAB}!A:I`, newRows);
+    const updRange = appendRes.updates?.updatedRange || '';
+    const match = updRange.match(/(\d+):/);
+    if (match) startRow = parseInt(match[1]);
+  } catch(e) {
+    addLog(logEl, '✗', false, `<span class="er">Could not write to sheet: ${esc(e.message)}</span>`);
+    btn.disabled = false; return;
+  }
+
+  // Add to state
+  assignments.forEach((a, i) => {
+    state.companies.push({
+      rowIdx: startRow + i,
+      name: a.company, assignedTo: a.assignedTo, status: 'Searching',
+      contactsFound: 0, lastUpdated: today(), notes: '',
+    });
+  });
+
+  renderOutreach();
+  populatePersonFilters();
+
+  // 2. Extract contacts for each company
+  for (let i = 0; i < assignments.length; i++) {
+    const { company, assignedTo } = assignments[i];
+    const rowIdx = startRow + i;
+    const pct = Math.round(i / assignments.length * 100);
+    document.getElementById('addBarFill').style.width = pct + '%';
+    document.getElementById('addProgressFrac').textContent = `${i} / ${assignments.length}`;
+
+    const logRow = addLog(logEl, '◌', true, `Searching Drive for <span class="co">${esc(company)}</span>…`);
+
+    // Show queue indicator in header
+    document.getElementById('queueIndicator').classList.add('active');
+    document.getElementById('queueText').textContent = `Extracting ${i+1}/${assignments.length}`;
+
+    try {
+      const files = await searchFiles(company, maxFiles);
+
+      if (files.length === 0) {
+        setLogDone(logRow, '–', `<span class="co">${esc(company)}</span> → <span class="td-dim">no files found</span>`);
+        await updateCompanyRow(rowIdx, { status: 'Not Started', lastUpdated: today() });
+      } else {
+        setLogDone(logRow, '↓', `<span class="co">${esc(company)}</span> → ${files.length} file${files.length>1?'s':''}, parsing…`);
+        let raw = [];
+        for (const file of files) {
+          try {
+            const buf = await fetchFileBuffer(file);
+            raw.push(...extractFromWorkbook(buf, file.name, company));
+          } catch {}
+        }
+        const deduped = dedupe(raw).map(c => ({ ...c, company }));
+
+        // Merge contacts into state
+        deduped.forEach(nc => {
+          if (!state.contacts.some(e => e.email === nc.email)) state.contacts.push(nc);
+        });
+
+        await updateCompanyRow(rowIdx, {
+          status: deduped.length > 0 ? 'Contacted' : 'Not Started',
+          contactsFound: deduped.length,
+          lastUpdated: today(),
+        });
+        if (deduped.length > 0) await appendContactsToSheet(deduped);
+
+        if (deduped.length > 0) {
+          addLog(logEl, '✓', false, `<span class="co">${esc(company)}</span> → <span class="ok">${deduped.length} contacts</span> → assigned to <span class="am">${esc(assignedTo)}</span>`);
+        } else {
+          addLog(logEl, '–', false, `<span class="co">${esc(company)}</span> → files found, <span class="td-dim">no contacts extracted</span>`);
+        }
+      }
+    } catch(e) {
+      setLogDone(logRow, '✗', `<span class="co">${esc(company)}</span> → <span class="er">${esc(e.message)}</span>`);
+    }
+  }
+
+  document.getElementById('addBarFill').style.width = '100%';
+  document.getElementById('addProgressFrac').textContent = `${assignments.length} / ${assignments.length}`;
+  addLog(logEl, '★', false, `<span class="am">Done — ${assignments.length} companies added</span>`);
+
+  document.getElementById('queueIndicator').classList.remove('active');
+  btn.disabled = false;
+  document.getElementById('addCompanyInput').value = '';
+
+  renderDashboard();
+  renderOutreach();
+  renderContacts();
+}
+
+// ════════════════════════════════════════════════════════
+//  CONTACTS TAB
+// ════════════════════════════════════════════════════════
+function renderContacts() {
+  filterContacts();
+  document.getElementById('contactsCount').textContent = `${state.contacts.length} contacts`;
+}
+
+function filterContacts() {
+  const q      = (document.getElementById('contactsSearch')?.value || '').toLowerCase();
+  const person = document.getElementById('contactsPersonFilter')?.value || 'all';
+
+  const filtered = state.contacts.filter(c => {
+    if (person !== 'all') {
+      const co = state.companies.find(x => x.name === c.company);
+      if (!co || co.assignedTo !== person) return false;
+    }
+    if (q && !`${c.company} ${c.name} ${c.email} ${c.phone} ${c.jobTitle}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const tbody = document.getElementById('contactsBody');
+  document.getElementById('contactsCount').textContent = `${filtered.length} contacts`;
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-dimmer);font-family:var(--mono);font-size:12px">No contacts match the filter</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(c => `<tr>
+    <td class="td-co">${esc(c.company)}</td>
+    <td>${esc(c.name) || '<span class="td-dim">—</span>'}</td>
+    <td class="td-em">${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '<span class="td-dim">—</span>'}</td>
+    <td>${esc(c.phone) || '<span class="td-dim">—</span>'}</td>
+    <td>${esc(c.jobTitle) || '<span class="td-dim">—</span>'}</td>
+    <td>${c.linkedIn ? `<a href="${esc(c.linkedIn)}" target="_blank">↗ View</a>` : '<span class="td-dim">—</span>'}</td>
+    <td class="td-src" title="${esc(c.sourceFile)}">${esc(c.sourceFile)}</td>
+  </tr>`).join('');
+}
+
+// ════════════════════════════════════════════════════════
+//  EXCEL EXPORT
+// ════════════════════════════════════════════════════════
+function downloadExcel() {
+  if (state.contacts.length === 0) return;
+  const wb = XLSX.utils.book_new();
+  const W  = [22,22,32,16,24,38,40].map(w => ({ wch: w }));
+  const toRow = c => [c.company, c.name, c.email, c.phone, c.jobTitle, c.linkedIn, c.sourceFile];
+  const allWs = XLSX.utils.aoa_to_sheet([CONTACTS_HEADERS, ...state.contacts.map(toRow)]);
+  allWs['!cols'] = W;
+  XLSX.utils.book_append_sheet(wb, allWs, 'All Contacts');
+  const seen = {};
+  state.contacts.forEach(c => { (seen[c.company] = seen[c.company] || []).push(c); });
+  for (const [co, list] of Object.entries(seen)) {
+    const ws = XLSX.utils.aoa_to_sheet([CONTACTS_HEADERS, ...list.map(toRow)]);
+    ws['!cols'] = W;
+    XLSX.utils.book_append_sheet(wb, ws, co.slice(0, 31));
+  }
+  XLSX.writeFile(wb, 'contacts.xlsx');
+}
+
+// ════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════
+(function init() {
+  // Pre-fill sheet ID from localStorage
+  if (state.sheetId) document.getElementById('sheetIdInput').value = state.sheetId;
+  // Render team chips from localStorage
+  renderTeamChips();
+  updateManualPersonSelect();
+  // Init person filter chips (empty until team loaded)
+  populatePersonFilters();
+})();
+</script>
+</body>
+</html>
